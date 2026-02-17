@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meal Distribution Data Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-50 text-gray-800 font-sans">
+    <nav class="bg-blue-600 p-4 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <a href="#" class="text-white text-xl font-bold">Meal Distribution Data Tracker</a>
+        </div>
+    </nav>
+    <div class="container mx-auto p-6">
+        {% block content %}{% endblock %}
+    </div>
+<div class="max-w-md mx-auto text-center mt-20">
+    <div class="text-green-500 text-6xl mb-4">✓</div>
+    <h1 class="text-3xl font-bold text-gray-800">Details Captured!</h1>
+    <p class="text-gray-600 mt-2">The entry for <strong>{{ point.name }}</strong> has been successfully recorded.</p>
+    <a href="{{ url_for('capture_form', dp_id=point.id) }}"
+        class="inline-block mt-6 text-blue-600 hover:underline">Submit another entry</a>
+</div>
+</body>

@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="mb-8">
+    <h1 class="text-2xl font-bold mb-4">Live Projects</h1>
+
+    <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+        <h2 class="text-lg font-semibold mb-3">Create New Live Project</h2>
+        <form action="{{ url_for('create_head_project') }}" method="POST" class="flex gap-4 items-end">
+            <div class="flex-1">
+                <label class="block text-sm font-medium text-gray-700">Project Name</label>
+                <input type="text" name="name" required class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+            </div>
+            <div class="flex-1">
+                <label class="block text-sm font-medium text-gray-700">Description</label>
+                <input type="text" name="description" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
+            </div>
+            <button type="submit"
+                class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700">Create</button>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for project in projects %}
+<div class="bg-white border rounded-lg shadow-sm hover:shadow-md transition p-6">
+    <div class="flex justify-between items-start">
+        <h3 class="text-xl font-bold text-blue-600">{{ project.name }}</h3>
+        <a href="{{ url_for('export_project_data', hp_id=project.id) }}" 
+           class="text-sm bg-green-100 text-green-700 px-3 py-1 rounded-full hover:bg-green-200 transition flex items-center gap-1">
+            <span>&#128196;</span> Export Excel
+        </a>
+    </div>
+    
+    <p class="text-gray-600 mb-4 mt-2">{{ project.description }}</p>
+    
+    <div class="border-t pt-4 mt-2">
+        <a href="{{ url_for('view_project', hp_id=project.id) }}"
+           class="text-blue-500 hover:underline font-medium">Manage Delivery Points &rarr;</a>
+    </div>
+</div>
+{% endfor %}
+    </div>
+</div>
+{% endblock %}

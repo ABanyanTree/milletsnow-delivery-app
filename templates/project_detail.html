@@ -1,0 +1,492 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="fixed top-4 right-4 z-50 space-y-2">
+      {% for category, message in messages %}
+        <div id="flash-message" class="flex items-center p-4 mb-4 text-white rounded-lg shadow-lg {% if category == 'success' %}bg-green-600{% else %}bg-blue-600{% endif %} transition-opacity duration-500">
+          <span class="font-medium">{{ message }}</span>
+          <button onclick="this.parentElement.remove()" class="ml-4 text-white hover:text-gray-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+
+    <script>
+      // Automatically hide the message after 5 seconds
+      setTimeout(() => {
+        const msg = document.getElementById('flash-message');
+        if (msg) {
+          msg.style.opacity = '0';
+          setTimeout(() => msg.remove(), 500);
+        }
+      }, 5000);
+    </script>
+  {% endif %}
+{% endwith %}
+
+
+<div class="mb-6">
+    <a href="{{ url_for('dashboard') }}" class="text-gray-500 hover:text-gray-700 font-medium">← Back to Dashboard</a>
+</div>
+
+<div class="bg-white p-6 rounded-lg shadow-md mb-8 border-l-4 border-blue-600">
+    <h1 class="text-3xl font-bold text-gray-800">{{ project.name }}</h1>
+    <p class="text-gray-600 mt-2 text-lg">{{ project.description }}</p>
+</div>
+
+<div class="flex flex-col md:flex-row justify-between items-end mb-6 gap-4">
+    <h2 class="text-2xl font-bold text-gray-800">Delivery Points & Logs</h2>
+    
+    <div class="relative w-full md:w-1/3">
+        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+        </div>
+        <input type="text" id="globalSearch" onkeyup="filterContent()" 
+            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none shadow-sm transition" 
+            placeholder="Search School, Batch, Status...">
+    </div>
+</div>
+
+<div class="bg-gray-100 p-6 rounded-lg mb-8 shadow-inner">
+    <form action="{{ url_for('add_donation_point', hp_id=project.id) }}" method="POST" class="flex flex-col gap-4">
+        
+        <div class="flex flex-col md:flex-row gap-4">
+            <div class="flex-1">
+                <label class="block text-xs text-gray-500 mb-1">School Name</label>
+                <input type="text" name="name" required class="w-full border border-gray-300 rounded p-2" placeholder="e.g. Z.P. School A">
+            </div>
+
+            <div class="flex-1">
+                <label class="block text-xs text-gray-500 mb-1">Search Location</label>
+<input type="text" id="location-search" 
+       oninput="document.getElementById('location-text').value = this.value" 
+       class="w-full border border-gray-300 rounded p-2" 
+       placeholder="Search on Google Maps...">
+                </div>
+        </div>
+
+        <div id="map" class="w-full h-64 rounded border border-gray-300 shadow-sm"></div>
+        <p class="text-xs text-gray-500">Drag the pin to adjust the precise location.</p>
+
+        <input type="hidden" name="location" id="location-text">
+        <input type="hidden" name="latitude" id="latitude">
+        <input type="hidden" name="longitude" id="longitude">
+
+        <button type="submit" class="self-end bg-blue-600 text-white px-6 py-2 rounded font-medium hover:bg-blue-700">
+            Add Point
+        </button>
+    </form>
+</div>
+
+<div class="space-y-6">
+    {% for point in project.donation_points %}
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden searchable-card">
+
+        <div class="p-6 flex flex-col md:flex-row justify-between items-start gap-6 searchable-header">
+<div class="flex-1">
+    <h3 class="text-xl font-bold text-gray-800">{{ point.name }}</h3>
+    <p class="text-gray-500 mt-1">{{ point.location }}</p>
+    
+    <div class="flex gap-4 mt-2">
+        <button type="button" 
+                onclick="openEditSchoolModal('{{ url_for('edit_school', dp_id=point.id) }}', '{{ point.name|e }}', '{{ point.location|e }}')"
+                class="text-blue-600 text-xs font-semibold hover:underline">
+            Edit School Info
+        </button>
+        
+        <a href="{{ url_for('delete_donation_point', dp_id=point.id) }}"
+           class="text-red-500 text-xs hover:underline" 
+           onclick="return confirm('Delete this point and all its entries?')">Delete Point</a>
+    </div>
+</div>
+            <div class="flex items-center gap-4 bg-gray-50 p-3 rounded-lg border">
+                <img src="{{ url_for('generate_qr', dp_id=point.id) }}" alt="QR Code"
+                    class="w-20 h-20 mix-blend-multiply">
+
+                <div class="flex flex-col gap-2">
+                    <a href="{{ url_for('generate_qr', dp_id=point.id) }}" target="_blank"
+                        class="text-xs bg-white border border-blue-400 text-blue-700 px-3 py-1 rounded hover:bg-blue-50 text-center shadow-sm font-semibold">
+                        View / Print
+                    </a>
+                    <a href="{{ url_for('generate_qr', dp_id=point.id) }}" download
+                        class="text-xs bg-white border border-gray-300 px-3 py-1 rounded hover:bg-gray-100 text-center shadow-sm">
+                        Download
+                    </a>
+                </div>
+            </div>
+        </div>
+
+<details class="group border-t border-gray-100 bg-gray-50">
+    <summary class="flex justify-between items-center font-medium cursor-pointer list-none p-4 text-gray-600 hover:bg-gray-100 transition">
+        <span>View Entries ({{ point.entries|length }})</span>
+        <span class="transition group-open:rotate-180">▼</span>
+    </summary>
+
+    <div class="p-4">
+        <form action="{{ url_for('bulk_delete_entries') }}" method="POST" onsubmit="return confirm('Are you sure you want to delete the selected entries?');">
+            <div class="flex justify-between items-center mb-4 bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
+                <div class="flex items-center gap-4">
+                    <label class="flex items-center gap-2 cursor-pointer text-sm font-medium text-gray-600">
+                        <input type="checkbox" class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
+                               onclick="toggleCheckboxes(this, '{{ point.id }}')">
+                        Select All
+                    </label>
+                    <span id="selected-count-{{ point.id }}" class="text-xs text-gray-400">0 entries selected</span>
+                </div>
+                <button type="submit" class="bg-red-50 text-red-600 px-4 py-1.5 rounded-md text-xs font-bold border border-red-200 hover:bg-red-600 hover:text-white transition flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Delete Selected
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm border-collapse bg-white shadow-sm rounded-lg overflow-hidden">
+                    <thead class="bg-gray-100 text-gray-600">
+                        <tr>
+                            <th class="p-3 w-10"></th>
+                            <th class="p-3">Time/Loc</th>
+                            <th class="p-3">Batch No.</th>
+                            <th class="p-3">No. of Meals</th>
+                            <th class="p-3">Delivery Status</th>
+                            <th class="p-3">Receiver</th>
+                            <th class="p-3">Signature</th>
+                            <th class="p-3">Photo</th>
+                            <th class="p-3">Admin Status</th>
+                            <th class="p-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200">
+                        {% for entry in point.entries %}
+                        <tr class="hover:bg-gray-50 transition searchable-row">
+                            <td class="p-3">
+                                <input type="checkbox" name="entry_ids" value="{{ entry.id }}" 
+                                       class="point-{{ point.id }}-checkbox w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                       onchange="updateSelectedCount('{{ point.id }}')">
+                            </td>
+                            
+                            <td class="p-3 align-top">
+                                <div class="font-bold text-gray-800">{{ entry.timestamp.strftime('%Y-%m-%d %H:%M') }}</div>
+                                <div class="text-xs text-gray-500">{{ entry.district }}, {{ entry.tahsil }}</div>
+                                {% if entry.latitude %}
+                                <a href="https://www.google.com/maps?q={{ entry.latitude }},{{ entry.longitude }}"
+                                    target="_blank" class="text-xs text-blue-500 underline hover:text-blue-700">View Map</a>
+                                {% endif %}
+                            </td>
+
+                            <td class="p-3 align-top">
+                                <div class="font-bold text-gray-600">{{ entry.batch_no }}</div>
+                            </td>
+
+                            <td class="p-3 align-top">
+                                <div class="text-gray-800">{{ entry.box_count }}</div>
+                            </td>
+
+                            <td class="p-3 align-top">
+                                <span class="px-2 py-1 rounded-full text-xs font-bold 
+                                    {% if entry.status == 'Delivered' %}bg-green-100 text-green-800{% else %}bg-blue-100 text-blue-800{% endif %}">
+                                    {{ entry.status }}
+                                </span>
+                                {% if entry.is_closed == 'Yes' %}
+                                <div class="mt-1 text-xs text-red-600 font-semibold border-t border-red-100 pt-1">
+                                    ⚠ Center Closed
+                                </div>
+                                {% endif %}
+                            </td>
+
+                            <td class="p-3 align-top">
+                                <div class="text-gray-800">{{ entry.receiver_name }}</div>
+                            </td>
+
+                            <td class="p-3 align-top">
+                                {% if entry.signature_filename %}
+                                    {# Check if it's a URL or just text #}
+                                    {% if entry.signature_filename.startswith('http') %}
+                                        <a href="{{ entry.signature_filename }}" target="_blank">
+                                            <img src="{{ entry.signature_filename }}" 
+                                                class="w-10 h-10 object-contain bg-white rounded border border-gray-300 shadow-sm hover:scale-[3] transition-transform origin-left z-10 relative">
+                                        </a>
+                                    {% else %}
+                                        <span class="font-medium text-gray-700">{{ entry.signature_filename }}</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-xs text-gray-400 italic">No Sign/Name</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="p-3 align-top">
+                                {% if entry.photo_filename %}
+                                <a href="{{ entry.photo_filename }}" target="_blank">
+                                    <img src="{{ entry.photo_filename }}" class="w-10 h-10 object-cover rounded border border-gray-300 shadow-sm hover:scale-[3] transition-transform origin-left z-10 relative bg-white">
+                                </a>
+                                {% else %}
+                                <span class="text-xs text-gray-400 italic">No Img</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="p-3 align-top">
+                                {% if entry.form_status == 'Approved' %}
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold bg-green-500 text-white shadow-sm">✓ Approved</span>
+                                {% elif entry.form_status == 'Rejected' %}
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold bg-red-500 text-white shadow-sm">✕ Rejected</span>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold bg-yellow-400 text-yellow-900 shadow-sm">⏳ Pending</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="p-3 align-top text-right">
+                                <div class="flex flex-col items-end gap-2">
+                                    <div class="flex items-center gap-1">
+                                        <a href="{{ url_for('update_entry_status', entry_id=entry.id, action='approve') }}" class="p-1.5 rounded-md bg-green-50 text-green-600 border border-green-200 hover:bg-green-600 hover:text-white transition"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg></a>
+                                        <a href="{{ url_for('update_entry_status', entry_id=entry.id, action='reject') }}" class="p-1.5 rounded-md bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white transition"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></a>
+                                    </div>
+                                    <button type="button" onclick="openEditModal('{{ url_for('edit_entry_details', entry_id=entry.id) }}', '{{ entry.batch_no }}', '{{ entry.box_count }}')" class="text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 px-2 py-1 rounded border border-blue-200">Edit</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </div>
+</details>
+
+
+    </div>
+    {% endfor %}
+</div>
+
+<div id="editModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden z-50 flex items-center justify-center backdrop-blur-sm">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 overflow-hidden transform transition-all">
+        <div class="bg-blue-600 px-6 py-4 flex justify-between items-center">
+            <h3 class="text-lg font-bold text-white">Edit Entry Details</h3>
+            <button onclick="closeEditModal()" class="text-blue-200 hover:text-white text-2xl leading-none">×</button>
+        </div>
+        <form id="editEntryForm" method="POST" action="" enctype="multipart/form-data">
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Batch Number</label>
+                    <input type="text" id="modalBatch" name="batch_no" class="w-full border border-gray-300 rounded-md p-2 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Number of Boxes</label>
+                    <input type="number" id="modalBoxes" name="box_count" class="w-full border border-gray-300 rounded-md p-2 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">School Name (Short Form)</label>
+                    <input type="text" name="short_form" class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g. DHS High">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Upload Box Photo</label>
+                    <input type="file" name="boxes" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                </div>
+            </div>
+            <div class="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t">
+                <button type="button" onclick="closeEditModal()" class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 font-medium">Cancel</button>
+                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium shadow-sm">Update Entry</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="editSchoolModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden z-[60] flex items-center justify-center backdrop-blur-sm">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 overflow-hidden transform transition-all">
+        <div class="bg-indigo-600 px-6 py-4 flex justify-between items-center">
+            <h3 class="text-lg font-bold text-white">Edit School Details</h3>
+            <button onclick="closeEditSchoolModal()" class="text-indigo-200 hover:text-white text-2xl leading-none">×</button>
+        </div>
+        <form id="editSchoolForm" method="POST" action="">
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">School Name</label>
+                    <input type="text" id="schoolNameInput" name="name" required class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Location / Address</label>
+                    <input type="text" id="schoolLocationInput" name="location" required class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+            <div class="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t">
+                <button type="button" onclick="closeEditSchoolModal()" class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 font-medium">Cancel</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-medium shadow-sm">Update School</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDiliWwNZH-X4ePihAmgcr48PukoyqHt1s&libraries=places&callback=initMap" async defer></script>
+<script>
+    function toggleCheckboxes(source, pointId) {
+        const checkboxes = document.querySelectorAll('.point-' + pointId + '-checkbox');
+        checkboxes.forEach(cb => {
+            cb.checked = source.checked;
+        });
+        updateSelectedCount(pointId);
+    }
+
+    function updateSelectedCount(pointId) {
+        const count = document.querySelectorAll('.point-' + pointId + '-checkbox:checked').length;
+        document.getElementById('selected-count-' + pointId).innerText = count + ' entries selected';
+    }
+</script>
+<script>
+    // --- 1. SEARCH FILTER LOGIC ---
+    function filterContent() {
+        const input = document.getElementById('globalSearch');
+        const filter = input.value.toLowerCase();
+        const cards = document.getElementsByClassName('searchable-card');
+
+        for (let i = 0; i < cards.length; i++) {
+            let card = cards[i];
+            let header = card.querySelector('.searchable-header');
+            let headerText = header.innerText.toLowerCase();
+            let rows = card.querySelectorAll('.searchable-row');
+            
+            let cardMatches = false;
+            let rowMatches = false;
+
+            if (headerText.includes(filter)) {
+                cardMatches = true;
+            }
+
+            for (let j = 0; j < rows.length; j++) {
+                let row = rows[j];
+                let rowText = row.innerText.toLowerCase();
+
+                // If School matches, show all rows for context. 
+                // If School doesn't match but Row does, show row.
+                if (headerText.includes(filter)) {
+                    row.style.display = ""; 
+                    rowMatches = true; 
+                } else if (rowText.includes(filter)) {
+                    row.style.display = "";
+                    rowMatches = true;
+                } else {
+                    row.style.display = "none";
+                }
+            }
+
+            if (cardMatches || rowMatches) {
+                card.style.display = "";
+                // Auto-expand details if searching
+                if (filter.length > 0) {
+                    let details = card.querySelector('details');
+                    if(details) details.open = true;
+                }
+            } else {
+                card.style.display = "none";
+            }
+        }
+    }
+
+    // --- 2. Edit Modal Logic ---
+function openEditModal(actionUrl, batchNo, boxCount) {
+    const modal = document.getElementById('editModal');
+    // Updated to match the unique ID in the HTML above
+    const form = document.getElementById('editEntryForm'); 
+    
+    form.action = actionUrl;
+    document.getElementById('modalBatch').value = batchNo;
+    document.getElementById('modalBoxes').value = boxCount;
+    
+    modal.classList.remove('hidden');
+}
+
+    function closeEditModal() {
+        document.getElementById('editModal').classList.add('hidden');
+    }
+    
+    window.onclick = function(event) {
+        const modal = document.getElementById('editModal');
+        if (event.target == modal) closeEditModal();
+    }
+
+    // --- 3. Google Maps Logic ---
+function initMap() {
+    const defaultLoc = { lat: 18.5204, lng: 73.8567 };
+    const map = new google.maps.Map(document.getElementById("map"), {
+        zoom: 13, center: defaultLoc, mapTypeControl: false, streetViewControl: false
+    });
+    const marker = new google.maps.Marker({
+        position: defaultLoc, map: map, draggable: true
+    });
+    
+    const input = document.getElementById("location-search");
+    const autocomplete = new google.maps.places.Autocomplete(input);
+    autocomplete.bindTo("bounds", map);
+
+    function updateHiddenFields(lat, lng, address) {
+        document.getElementById("latitude").value = lat;
+        document.getElementById("longitude").value = lng;
+        
+        // Only update the hidden location text if a formal address is provided by Google
+        // Otherwise, the oninput listener on the HTML element handles manual typing
+        if(address) {
+            document.getElementById("location-text").value = address;
+        }
+    }
+
+    autocomplete.addListener("place_changed", () => {
+        const place = autocomplete.getPlace();
+        if (!place.geometry || !place.geometry.location) return;
+        
+        if (place.geometry.viewport) map.fitBounds(place.geometry.viewport);
+        else { map.setCenter(place.geometry.location); map.setZoom(17); }
+        
+        marker.setPosition(place.geometry.location);
+        
+        // When a Gmap result is picked, use its formal address
+        updateHiddenFields(place.geometry.location.lat(), place.geometry.location.lng(), place.formatted_address);
+    });
+
+    marker.addListener("dragend", () => {
+        const position = marker.getPosition();
+        // Passing null for address so it doesn't overwrite the user's manual text
+        updateHiddenFields(position.lat(), position.lng(), null);
+    });
+
+    // INITIALIZATION: 
+    // Set default coordinates, but DON'T overwrite the text if the user already started typing
+    document.getElementById("latitude").value = defaultLoc.lat;
+    document.getElementById("longitude").value = defaultLoc.lng;
+    
+    // Only set default text if the field is currently empty
+    if (!document.getElementById("location-text").value) {
+        document.getElementById("location-text").value = "Pune, Maharashtra";
+    }
+}
+</script>
+
+<script>
+function openEditSchoolModal(actionUrl, name, location) {
+    const modal = document.getElementById('editSchoolModal');
+    const form = document.getElementById('editSchoolForm');
+    
+    form.action = actionUrl;
+    document.getElementById('schoolNameInput').value = name;
+    document.getElementById('schoolLocationInput').value = location;
+    
+    modal.classList.remove('hidden');
+}
+
+function closeEditSchoolModal() {
+    document.getElementById('editSchoolModal').classList.add('hidden');
+}
+
+// Close school modal if clicking outside
+window.addEventListener('click', function(event) {
+    const schoolModal = document.getElementById('editSchoolModal');
+    if (event.target == schoolModal) closeEditSchoolModal();
+});
+</script>
+
+{% endblock %}

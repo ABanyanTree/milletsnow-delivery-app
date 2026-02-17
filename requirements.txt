@@ -1,0 +1,6 @@
+Flask
+Werkzeug
+Flask-SQLAlchemy
+qrcode[pil]
+boto3
+pandas
